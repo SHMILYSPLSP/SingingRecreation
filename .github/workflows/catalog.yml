@@ -1,0 +1,38 @@
+name: Refresh official music catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Music/**'
+      - 'tools/build_catalog.py'
+      - '.github/workflows/catalog.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: official-catalog-main
+  cancel-in-progress: false
+
+jobs:
+  update-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the latest default branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Validate and regenerate catalog
+        run: python3 tools/build_catalog.py . --repo "$GITHUB_REPOSITORY" --ref main --author SHMILY --replace
+      - name: Commit generated manifest if changed
+        run: |
+          git add -- manifest.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update official music catalog'
+          git push origin HEAD:refs/heads/main
